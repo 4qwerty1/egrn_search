@@ -1,5 +1,5 @@
 # Имена файлов и каталогов относительно каталога данных.
-ADDRESSES_FILE = "addresses.xlsx"
+ADDRESSES_FILE = "addresses2.xlsx"
 RESULTS_FILE = "result.xlsx"
 RESULTS_SHEET = "Результаты"
 SCREENSHOTS_DIR = "screenshots"

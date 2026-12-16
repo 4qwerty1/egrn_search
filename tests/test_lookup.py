@@ -3,8 +3,9 @@ from functools import partial
 from os import replace
 from struct import unpack_from
 from unittest.mock import patch
+from urllib.parse import unquote, urlsplit
 
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 
 from egrn.card_details import read_card
 from lookup_support import (
@@ -117,21 +118,30 @@ class BrowserLookupTests(LookupCase):
             self.assertEqual(png, [320, 180, [248, 248, 248, 255]])
 
     def test_screenshot_keeps_existing_files(self):
-        address = r'улица Первая, 1/2\:*?"<>|.'
+        address = r'улица Первая, 1/2#%\:*?"<>|.'
         self.write_addresses((101, address))
         (self.root / SCREENSHOTS).mkdir()
-        plain = self.root / SCREENSHOTS / "улица Первая, 12.png"
-        occupied = self.root / SCREENSHOTS / "улица Первая, 12_00000.png"
+        plain = self.root / SCREENSHOTS / "улица Первая, 12#%.png"
+        occupied = self.root / SCREENSHOTS / "улица Первая, 12#%_00000.png"
         plain.write_bytes(b"first")
         occupied.write_bytes(b"second")
 
-        scenarios = {address: positive(FIRST_NUMBER)}
-        self.assertEqual(self.lookup(scenarios)[0], 0)
+        self.assertEqual(
+            self.lookup({address: positive(FIRST_NUMBER)})[0],
+            0,
+        )
         saved = self.rows()[1][-1]
-        self.assertRegex(saved, r"^улица Первая, 12_[0-9a-f]{5}\.png$")
+        self.assertRegex(saved, r"^улица Первая, 12#%_[0-9a-f]{5}\.png$")
+        with closing(load_workbook(self.excel)) as book:
+            self.assertEqual(
+                unquote(urlsplit(book[SHEET]["E2"].hyperlink.target).path),
+                f"{SCREENSHOTS}/{saved}",
+            )
         self.assertEqual(self.decode_png(saved)[:2], [320, 180])
-        self.assertEqual(plain.read_bytes(), b"first")
-        self.assertEqual(occupied.read_bytes(), b"second")
+        self.assertEqual(
+            (plain.read_bytes(), occupied.read_bytes()),
+            (b"first", b"second"),
+        )
 
     def test_empty_result_then_blank_ownership(self):
         missing, found = "Неизвестный адрес", "Существующий адрес"

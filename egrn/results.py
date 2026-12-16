@@ -5,9 +5,9 @@ from contextlib import ExitStack
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import TYPE_CHECKING, cast
+from urllib.parse import quote
 
 from openpyxl import Workbook, load_workbook
-from openpyxl.cell.cell import Cell
 from openpyxl.worksheet.worksheet import Worksheet
 
 from egrn import config
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
 HEADERS = ("Номер ЛС", "Адрес", "Успешен ли поиск", "Форма собственности", "Название файла скриншота")
 FOUND_COLUMN = 3
+SCREENSHOT_COLUMN = 5
 SUCCESS_STATUS = "Да"
 INVALID_FILENAME_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 WINDOWS_DEVICE_NAME = re.compile(
@@ -73,10 +74,13 @@ class ResultSheet:
             row = self._sheet.max_row + 1
             self._rows[key] = row
         for column, entry in enumerate(fields, start=1):
-            cell = cast(Cell, self._sheet.cell(row, column))
+            cell = self._sheet.cell(row, column)
             cell.value = entry
             if isinstance(entry, str):
                 cell.data_type = "s"  # Внешний текст, в том числе начинающийся с «=», не формула.
+            if column == SCREENSHOT_COLUMN and entry is not None:
+                cell.hyperlink = quote(f"{config.SCREENSHOTS_DIR}/{entry}")
+                cell.style = "Hyperlink"
 
 
 def _publish(path: Path, write: Callable[[Path], object]) -> None:
